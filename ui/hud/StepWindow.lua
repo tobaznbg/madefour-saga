@@ -1159,6 +1159,8 @@ fill = function()
 	if backHead and not cave then win.head:SetText(backHead) end
 	if P.naHint and P.naStep == G.idx then
 		win.hint:SetText(P.naHint)
+	elseif P.LevelHint and P.LevelHint(G.idx) then
+		win.hint:SetText("|cffff9a3c" .. P.LevelHint(G.idx) .. "|r")   -- (Progress.lua: the accept's minimum level)
 	elseif back then
 		win.hint:SetText("|cffd8c9a3" .. back .. "|r")
 	elseif ns.PlanDriftHint and plan and (plan.kind or "level") == "level" and ns.PlanDriftHint() then

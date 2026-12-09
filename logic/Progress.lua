@@ -508,12 +508,41 @@ local function updatePull()
 	end
 end
 
+-- Level: the planner puts the quest's minimum level on accept steps (ml, left out at level 1). Below it the NPC does not
+-- offer the quest yet - no data error, so neither "does not offer" nor an "na" event (the planner keeps the quest).
+local function myLevel()
+	local lv = UnitLevel("player")
+	if lv == nil or (issecretvalue and issecretvalue(lv)) then return nil end
+	return lv
+end
+local function tooLow(t)
+	local lv = t and t.k == "accept" and tonumber(t.ml) and myLevel()
+	return lv and lv < tonumber(t.ml) or false
+end
+P.TooLow = tooLow
+-- the window's hint line: the current accept step, or the accept right after a walk, is above the character's level
+-- -> "Only from level 32 – 2,100 XP still missing" (more than one level missing: the levels)
+function P.LevelHint(idx)
+	local steps = ctx.steps
+	local s = steps and steps[idx]
+	if s and s.k == "travel" then s = steps[idx + 1] end
+	if not tooLow(s) then return nil end
+	local ml, lv = tonumber(s.ml), myLevel()
+	if ml - lv > 1 then return (L["Only from level %d – %d levels still missing"]):format(ml, ml - lv) end
+	local cur, max = UnitXP("player"), UnitXPMax("player")
+	if cur == nil or max == nil or (issecretvalue and (issecretvalue(cur) or issecretvalue(max))) then
+		return (L["Only from level %d"]):format(ml)
+	end
+	local xp = math.max(0, max - cur)
+	return (L["Only from level %d – %s XP still missing"]):format(ml, BreakUpLargeNumbers and BreakUpLargeNumbers(xp) or tostring(xp))
+end
+
 local function onNpc(ev)
 	-- a pulled accept the NPC does not offer (a pre-quest still open): not pulled again here
 	local ps = P.pulled and ctx.steps and ctx.steps[P.pulled]
 	if ps and ps.k == "accept" and isStepNpc(ps) then
 		local ids, titles = offeredHere(ev)
-		if ids and not (ids[ps.q] or (ps.n and titles[ps.n:lower()])) then
+		if ids and not (ids[ps.q] or (ps.n and titles[ps.n:lower()])) and not tooLow(ps) then
 			P.noPull[P.pulled] = true
 			P.pulled = nil
 			if ctx.refresh then ctx.refresh() end
@@ -527,7 +556,7 @@ local function onNpc(ev)
 	while ctx.steps[j] and ctx.steps[j].k == "accept" and (sameName(ctx.steps[j].npc, s.npc) or samePlace(ctx.steps[j], s)) do
 		local t = ctx.steps[j]
 		if stateDone(t) or (t.q and ids[t.q]) or (t.n and titles[t.n:lower()]) then break end
-		passed[#passed + 1] = t
+		if not tooLow(t) then passed[#passed + 1] = t end   -- (level too low: not offered yet, no data error)
 		j = j + 1
 	end
 	if #passed == 0 then return end
