@@ -243,15 +243,6 @@ end
 
 -- friendly NPC nameplates ------------------------------------------------------------------------------------
 local CVAR = "nameplateShowFriendlyNPCs"
-local hinted = false
-local function hintPlates()
-	if hinted or not cur then return end
-	hinted = true
-	if GetCVar(CVAR) ~= nil and not GetCVarBool(CVAR) then
-		print(L["|cff34c759made four Saga|r: For the next NPC to get a symbol over its head, nameplates for "]
-			.. L["friendly NPCs must be on: |cffffd100/m4-saga plaketten|r turns them on (or off)."])
-	end
-end
 
 madefour_saga_PlateCmd = function()
 	if GetCVar(CVAR) == nil then print(L["|cff34c759made four Saga|r: this client has no nameplates for friendly NPCs."]); return end
@@ -267,7 +258,6 @@ local function stepChanged()
 	cur, curIdx, markedUnit, markedName = s, j, nil, nil
 	updateAllPlates()
 	updateButton()
-	hintPlates()
 	return true
 end
 

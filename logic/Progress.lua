@@ -602,8 +602,10 @@ local function onTaxiMap()
 	ctx.G.taxiNames = nil   -- (the old account-wide list)
 	ctx.CS.taxiNames = ctx.CS.taxiNames or {}
 	local n = 0
-	if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and GetTaxiMapID then
-		for _, node in ipairs(C_TaxiMap.GetAllTaxiNodes(GetTaxiMapID()) or {}) do
+	-- (no flight map open - a flight point learned by talking to its master: no map id, nothing to read)
+	local taxiMap = GetTaxiMapID and GetTaxiMapID()
+	if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and taxiMap then
+		for _, node in ipairs(C_TaxiMap.GetAllTaxiNodes(taxiMap) or {}) do
 			local unreachable = Enum and Enum.FlightPathState and node.state == Enum.FlightPathState.Unreachable
 			if node.name and not unreachable then ctx.CS.taxiNames[node.name:lower()] = true; n = n + 1 end
 		end
@@ -630,7 +632,8 @@ end
 local taxiMark
 markTaxiDest = function()
 	if taxiMark then taxiMark:Hide() end
-	if not (ctx.steps and ctx.G and C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and GetTaxiMapID) then return end
+	local taxiMap = GetTaxiMapID and GetTaxiMapID()
+	if not (ctx.steps and ctx.G and C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and taxiMap) then return end
 	local fly
 	for j = ctx.G.idx, math.min(#ctx.steps, ctx.G.idx + 3) do
 		local s = ctx.steps[j]
@@ -641,7 +644,7 @@ markTaxiDest = function()
 	local want = fly.to:lower()
 	local short = want:match("^([^,]+)") or want
 	local node
-	for _, n in ipairs(C_TaxiMap.GetAllTaxiNodes(GetTaxiMapID()) or {}) do
+	for _, n in ipairs(C_TaxiMap.GetAllTaxiNodes(taxiMap) or {}) do
 		local nm = (n.name or ""):lower()
 		if fly.to_fp and n.nodeID == fly.to_fp then node = n break end
 		if nm == want then node = n break end

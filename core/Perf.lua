@@ -7,7 +7,9 @@ local ADDON, ns = ...
 -- how much of it was this addon's own code (ns.Time wraps the handlers of the other files). Per handler: calls,
 -- total and longest time. All in madefour_saga_db.perf for this session only (reset at login), written on
 -- /reload or logout, so it can be read from the SavedVariables file without any command.
-local HITCH, LOADING, KEEP = 0.08, 5, 300
+local HITCH, LOADING, KEEP, SAGA_MS = 0.04, 5, 300, 5
+-- (also every frame in which the client's profiler counts SAGA_MS or more for Saga, whatever the frame's length: so
+-- short stutters of Saga's own show up, also from code ns.Time does not wrap)
 local perf, frameMs, frameWho = nil, 0, {}
 
 local function perfDB()
@@ -74,20 +76,32 @@ reset:SetScript("OnEvent", function(self, _, name)
 	self:UnregisterEvent("ADDON_LOADED")
 	perf = nil
 	if type(madefour_saga_db) == "table" then madefour_saga_db.perf = nil end
-	perfDB()
+	perfDB().loadedAt = GetTime()   -- (the first seconds after loading are left out: loading stalls anyway)
 end)
+
+-- what the client's own profiler counts as Saga's time in this frame and at most since loading (it measures all of
+-- Saga's code, also the parts ns.Time does not wrap): "last / peak" in ms, nil without the profiler
+local function profiled()
+	local P, M = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
+	if not (P and M and P.GetAddOnMetric and M.LastTime and M.PeakTime) then return nil end
+	local ok, last, peak = pcall(function() return P.GetAddOnMetric(ADDON, M.LastTime), P.GetAddOnMetric(ADDON, M.PeakTime) end)
+	if not ok then return nil end
+	return ("%.1f / %.0f"):format(last or 0, peak or 0)
+end
 
 local hf = CreateFrame("Frame")
 hf:SetScript("OnUpdate", function(_, elapsed)
 	local p = perfDB()
 	p.frames = p.frames + 1
-	if elapsed > HITCH and elapsed < LOADING then
+	local P, M = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
+	local last = P and M and M.LastTime and P.GetAddOnMetric and P.GetAddOnMetric(ADDON, M.LastTime) or 0
+	if (elapsed > HITCH or last >= SAGA_MS) and elapsed < LOADING and GetTime() > (p.loadedAt or 0) + 10 then
 		local who = {}
 		for name, ms in pairs(frameWho) do who[#who + 1] = ("%s %.0f"):format(name, ms) end
 		local h = p.hitches
-		h[#h + 1] = { at = date("%H:%M:%S"), t = math.floor(GetTime() * 10) / 10, ms = math.floor(elapsed * 1000),
+		h[#h + 1] = { at = date("%H:%M:%S"), sagaMs = math.floor(last * 10) / 10, t = math.floor(GetTime() * 10) / 10, ms = math.floor(elapsed * 1000),
 			ours = math.floor(frameMs * 10) / 10, who = #who > 0 and table.concat(who, ", ") or nil,
-			zone = GetZoneText(), combat = InCombatLockdown() or nil, moving = moving() }
+			zone = GetZoneText(), combat = InCombatLockdown() or nil, moving = moving(), saga = profiled() }
 		if #h > KEEP then table.remove(h, 1) end
 	end
 	frameMs, depth = 0, 0   -- (a handler that errored left depth up)

@@ -45,15 +45,23 @@ local function reputations()
 end
 
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+-- no table and no substrings per 3 bytes (the game state is tens of KB): the output bytes go into one reused buffer,
+-- turned into a string every 1024 characters
+local B64S = { buf = {} }
+for i = 1, 64 do B64S[i - 1] = B64:byte(i) end
 local function base64(s)
-	local out, n = {}, #s
+	local out, buf, n, k = {}, B64S.buf, #s, 0
 	for i = 1, n, 3 do
 		local a, b, c = s:byte(i, i + 2)
 		local v = a * 65536 + (b or 0) * 256 + (c or 0)
-		local q = { math.floor(v / 262144) % 64, math.floor(v / 4096) % 64, math.floor(v / 64) % 64, v % 64 }
-		out[#out + 1] = B64:sub(q[1] + 1, q[1] + 1) .. B64:sub(q[2] + 1, q[2] + 1)
-			.. (b and B64:sub(q[3] + 1, q[3] + 1) or "=") .. (c and B64:sub(q[4] + 1, q[4] + 1) or "=")
+		buf[k + 1] = B64S[math.floor(v / 262144) % 64]
+		buf[k + 2] = B64S[math.floor(v / 4096) % 64]
+		buf[k + 3] = b and B64S[math.floor(v / 64) % 64] or 61   -- "="
+		buf[k + 4] = c and B64S[v % 64] or 61
+		k = k + 4
+		if k >= 1024 then out[#out + 1] = string.char(unpack(buf, 1, k)); k = 0 end
 	end
+	if k > 0 then out[#out + 1] = string.char(unpack(buf, 1, k)) end
 	return table.concat(out)
 end
 
@@ -64,7 +72,12 @@ local function b36(n)
 	return s
 end
 
+-- the completed quests (thousands of ids): built again only after a turn-in or a login (dirty), else at most every
+-- 10 minutes (quests flagged done without a turn-in); an empty list (not loaded yet) is never kept
+local doneCache = { d = nil, n = 0, at = 0, dirty = true }
 local function completed()
+	local c = doneCache
+	if c.d and not c.dirty and GetTime() - c.at < 600 then return c.d, c.n end
 	local ids = {}
 	if C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs then
 		for _, id in ipairs(C_QuestLog.GetAllCompletedQuestIDs() or {}) do ids[#ids + 1] = id end
@@ -72,7 +85,9 @@ local function completed()
 	table.sort(ids)
 	local out, prev = {}, 0
 	for _, id in ipairs(ids) do out[#out + 1] = b36(id - prev); prev = id end
-	return table.concat(out, ","), #ids
+	local d = table.concat(out, ",")
+	if #ids > 0 then c.d, c.n, c.at, c.dirty = d, #ids, GetTime(), false end
+	return d, #ids
 end
 
 local function questLog()
@@ -157,6 +172,8 @@ local function learnHere()
 	if not t[id] then
 		t[id] = true
 		print((L["|cff34c759made four Saga|r: New flight point noted: %s."]):format(name or tostring(id)))
+		-- the guide passes its learn step now, not only at the next flight map
+		ns.Fire("taximap")
 	end
 end
 ns.TaxiLearnHere, ns.TaxiNearest = learnHere, nearestNode -- (tests)
@@ -172,10 +189,11 @@ tf:SetScript("OnEvent", function(_, event, a1, a2)
 		if type(msg) == "string" and ERR_NEWTAXIPATH and msg == ERR_NEWTAXIPATH then pcall(learnHere) end
 		return
 	end
-	if not (C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and GetTaxiMapID) then return end
+	local taxiMap = GetTaxiMapID and GetTaxiMapID()
+	if not (C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and taxiMap) then return end
 	local t = taxiDB("taxi")
 	local n = 0
-	for _, node in ipairs(C_TaxiMap.GetAllTaxiNodes(GetTaxiMapID()) or {}) do
+	for _, node in ipairs(C_TaxiMap.GetAllTaxiNodes(taxiMap) or {}) do
 		local unreachable = Enum and Enum.FlightPathState and node.state == Enum.FlightPathState.Unreachable
 		if node.nodeID and not unreachable then t[node.nodeID] = true; n = n + 1 end
 		-- the client's name of every node it shows, per language (logic/StepText.lua: the plan sends only ids)
@@ -189,6 +207,8 @@ tf:SetScript("OnEvent", function(_, event, a1, a2)
 	local c = continentPos()
 	if c then taxiDB("taxiMaps")[c] = true end
 	print((L["|cff34c759made four Saga|r: %d known flight points noted%s."]):format(n, c and (" (" .. (c == 1414 and "Kalimdor" or L["Eastern Kingdoms"]) .. ")") or ""))
+	-- the guide's learn and fly steps (logic/Progress.lua onTaxiMap), after the known nodes are stored
+	ns.Fire("taximap")
 end)
 
 -- reminders at login: no flight points known at all (the planner then assumes all of them, which is wrong), or a
@@ -419,6 +439,7 @@ af:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 -- timed for the lag recorder (Core.lua)
 local function timedStore() ns.Time("session:store", storeSession, false) end
 af:SetScript("OnEvent", function(_, event)
+	if event == "QUEST_TURNED_IN" or event == "PLAYER_ENTERING_WORLD" then doneCache.dirty = true end
 	if event == "PLAYER_LEAVING_WORLD" or event == "PLAYER_LOGOUT" then
 		storeSession(false)   -- only if the client still hands out real values
 	elseif event == "PLAYER_ENTERING_WORLD" then

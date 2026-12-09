@@ -47,6 +47,15 @@ if TakeTaxiNode then
 	end)
 end
 
+-- a hearthstone or Astral Recall cast: the guide passes its hearth step (logic/Progress.lua onHearth)
+local HEARTH_SPELLS = { [8690] = true, [556] = true }
+local hf = CreateFrame("Frame")
+hf:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+hf:SetScript("OnEvent", function(_, _, _, _, spellID)
+	if issecretvalue and spellID ~= nil and issecretvalue(spellID) then return end
+	if HEARTH_SPELLS[spellID] then ns.Fire("hearth") end
+end)
+
 -- the flight under way: seconds since take-off, the known duration of this route (nil if never flown), where to
 function ns.Flight()
 	if not startAt then return nil end

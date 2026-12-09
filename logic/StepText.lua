@@ -112,6 +112,23 @@ function T.Name(s)
 	return s.n or "?"
 end
 
+-- a flight for the step window, on two lines: an arrow and where to, then where from (grey); the zone after a
+-- flight point's comma in grey. nil without a start (then Name's "to X").
+local FLY_ARROW = "|TInterface\\ChatFrame\\ChatFrameExpandArrow:14:14:0:0|t "
+local function place(name)
+	local spot, zone = name:match("^([^,]+),%s*(.+)$")
+	if not spot then return name end
+	return spot .. " |cff8e8e93· " .. zone .. "|r"
+end
+function T.FlyName(s)
+	if s.k ~= "fly" then return nil end
+	local from = s.from_fp and T.Fp(s.from_fp) or s.from
+	local to = s.to_fp and T.Fp(s.to_fp, s.to) or s.to or s.n
+	if not (from and to) then return nil end
+	-- (the destination first: with a long start it must not be the line that gets cut; the start without its zone)
+	return FLY_ARROW .. place(to) .. "\n|cff8e8e93" .. (L["from %s"]):format((from:match("^([^,]+)") or from)) .. "|r"
+end
+
 function T.Line(s)
 	return T.Head(s) .. ": " .. T.Name(s)
 end

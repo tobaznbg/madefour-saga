@@ -32,6 +32,9 @@ eq(T.Name({ k = "travel", purpose = "place", place = "dungeon", dungeon = "Ragef
 eq(T.Head({ k = "travel" }), "Walk")   -- (an older plan without purpose)
 -- flights and rides
 eq(T.Line({ k = "fly", vehicle = "flight", from_fp = 25, to_fp = 23, to = "Orgrimmar, Durotar" }), "Fly: The Crossroads, The Barrens > Orgrimmar, Durotar")
+eq(T.FlyName({ k = "fly", vehicle = "flight", from_fp = 25, to_fp = 23, to = "Orgrimmar, Durotar" }),
+	"|TInterface\\ChatFrame\\ChatFrameExpandArrow:14:14:0:0|t Orgrimmar |cff8e8e93· Durotar|r\n|cff8e8e93from The Crossroads|r")
+eq(T.FlyName({ k = "fly", vehicle = "zeppelin", to = "Undercity" }), nil)
 eq(T.Head({ k = "fly", vehicle = "zeppelin", from_dock = "dock:org-uc", to_dock = "dock:uc-org", to = "Undercity" }), "Zeppelin")
 eq(T.Name({ k = "fly", vehicle = "zeppelin", to = "Undercity" }), "to Undercity")
 eq(T.Line({ k = "learn", fp = 25 }), "Learn flight point: The Crossroads, The Barrens")

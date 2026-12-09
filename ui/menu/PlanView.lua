@@ -3,7 +3,7 @@
 --                    one green; right the step's card (kind, NPC, quest, objectives, planned time and level, how
 --                    long until there) with "Zu diesem Schritt" (go there by hand, like > / <)
 --   tab "Übersicht": the plan's figures (made when, target, steps, rest, quests)
---   tab "Rekorder":  the recorder's events for debugging (see below)
+--   tab "Dungeons":  the dungeons as the journal's book (DungeonJournal.lua)
 -- Opened with the minimap button (Minimap.lua) or /m4-saga plan. Refreshed on each step change (ns.On "step"/"guide").
 local ADDON, ns = ...
 local L = ns.L
@@ -303,183 +303,15 @@ local function fillOverview()
 	v[6]:SetText(fmt(rest))
 end
 
--- tab "Dungeons" (Dungeons.lua): every dungeon from the made four app with its state - ready, level missing, quests
--- missing, done; the card lists the quests to take before the run (in the log / done / missing) and those inside,
--- and sets the entrance as the map's waypoint
-local DG = {}
-do
-	-- grouped - now (ready, pre-quests can start, run and to turn in), later (level not reached), done - the card with the
-	-- journal's picture of the dungeon
-	function DG.entries()
-		local D = ns.Dungeons
-		local groups = { now = {}, later = {}, done = {} }
-		for _, d in ipairs(D and D.List() or {}) do
-			local st = D.State(d)
-			local txt, col = D.Status(d, st)
-			local e = { key = d.key, d = d, name = d.name or d.key, value = txt, color = col }
-			local g = (st.ran or st.run or st.guide) and "now" or (st.done and "done") or "later"
-			table.insert(groups[g], e)
-		end
-		local out = {}
-		for _, g in ipairs({ { "now", L["Available now"] }, { "later", L["Later"] }, { "done", L["Done"] } }) do
-			local list = groups[g[1]]
-			if #list > 0 then
-				out[#out + 1] = { header = g[2], key = "h:" .. g[1], meta = tostring(#list) }
-				for _, e in ipairs(list) do out[#out + 1] = e end
-			end
-		end
-		return out
-	end
-
-	function DG.show(data, card)
-		local c = DG.card
-		if not c then
-			c = {}
-			DG.card = c
-			-- the journal's picture over the card, its name on it (as the journal's instance page)
-			c.art = card:CreateTexture(nil, "ARTWORK")
-			c.art:SetPoint("TOPLEFT", 20, -18)
-			c.art:SetPoint("RIGHT", card, "RIGHT", -20, 0)
-			c.art:SetHeight(130)
-			c.shade = card:CreateTexture(nil, "ARTWORK", nil, 2)
-			c.shade:SetTexture("Interface/Buttons/WHITE8X8")
-			c.shade:SetPoint("BOTTOMLEFT", c.art, "BOTTOMLEFT")
-			c.shade:SetPoint("BOTTOMRIGHT", c.art, "BOTTOMRIGHT")
-			c.shade:SetHeight(70)
-			if c.shade.SetGradient and CreateColor then
-				pcall(c.shade.SetGradient, c.shade, "VERTICAL", CreateColor(0, 0, 0, 0.85), CreateColor(0, 0, 0, 0))
-			end
-			c.title = card:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-			c.title:SetPoint("TOPLEFT", 20, -18)
-			c.title:SetPoint("RIGHT", card, "RIGHT", -20, 0)
-			c.title:SetJustifyH("LEFT")
-			c.title:SetShadowOffset(1, -1)
-			c.sub = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-			c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -4)
-			c.body = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-			c.body:SetPoint("TOPLEFT", c.sub, "BOTTOMLEFT", 0, -14)
-			c.body:SetPoint("RIGHT", card, "RIGHT", -20, 0)
-			c.body:SetJustifyH("LEFT")
-			c.body:SetJustifyV("TOP")
-			c.body:SetSpacing(4)
-			c.way = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
-			c.way:SetSize(180, 24)
-			c.way:SetPoint("BOTTOMLEFT", 20, 16)
-			c.way:SetText(L["Entrance as waypoint"])
-			-- the banner hidden by a right click: back with this button
-			c.unhide = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
-			c.unhide:SetSize(180, 24)
-			c.unhide:SetPoint("LEFT", c.way, "RIGHT", 8, 0)
-			c.unhide:SetText(L["Show the banner again"])
-			-- this dungeon's pre-quest guide from the cloud (logic/Replan.lua)
-			c.plan = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
-			c.plan:SetSize(180, 24)
-			c.plan:SetPoint("BOTTOMLEFT", c.way, "TOPLEFT", 0, 8)
-			c.plan:SetText(L["Plan the pre-quests"])
-		end
-		if DG.split and DG.split.empty then DG.split.empty:Hide() end
-		local D = ns.Dungeons
-		local d = data and data.d
-		local G_, OK, NO, GR = "|cffffd100", "|cff34c759", "|cffff5a4a", "|cff8a8a8a"
-		local function layout(withArt)
-			c.art:SetShown(withArt); c.shade:SetShown(withArt)
-			c.title:ClearAllPoints()
-			c.title:SetPoint("RIGHT", card, "RIGHT", -30, 0)
-			if withArt then c.title:SetPoint("BOTTOMLEFT", c.art, "BOTTOMLEFT", 10, 26)
-			else c.title:SetPoint("TOPLEFT", 20, -18) end
-			c.sub:ClearAllPoints()
-			if withArt then c.sub:SetPoint("BOTTOMLEFT", c.art, "BOTTOMLEFT", 10, 9)
-			else c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -4) end
-			c.body:ClearAllPoints()
-			c.body:SetPoint("TOPLEFT", withArt and c.art or c.sub, "BOTTOMLEFT", 0, -14)
-			c.body:SetPoint("RIGHT", card, "RIGHT", -20, 0)
-		end
-		if not (d and D) then
-			layout(false)
-			c.title:SetText("Dungeons")
-			c.sub:SetText(UnitName("player") or "")
-			local n = D and #D.List() or 0
-			c.body:SetText(n > 0 and L["Pick a dungeon on the left."] or
-				L["No dungeon data yet. It comes with the next plan."])
-			c.way:Hide()
-			c.unhide:Hide()
-			return
-		end
-		local st = D.State(d)
-		local txt = D.Status(d, st)
-		layout(true)
-		local aw = math.max(200, (card:GetWidth() or 480) - 40)
-		D.SetPicture(c.art, d, aw, 130)
-		c.art:SetDesaturated(st.done and not st.ran)
-		c.title:SetText(d.name or d.key)
-		c.sub:SetText((L["Level %s–%s%s"]):format(tostring(d.minLevel or "?"), tostring(d.maxLevel or "?"),
-			d.hours and (" · ca. %s h"):format(("%.1f"):format(d.hours):gsub("%.", ",")) or ""))
-		local lines = { G_ .. "Status:|r " .. (st.run and OK or "") .. txt .. "|r" }
-		local lvl = UnitLevel("player") or 0
-		lines[#lines + 1] = G_ .. L["Pre-quest guide:|r "] .. (st.done and (GR .. "–|r") or (st.guide and (OK .. L["can start|r"]))
-			or (NO .. (L["from level %d (you are %d)|r"]):format(d.readyLevel or d.minLevel or 0, lvl)))
-		lines[#lines + 1] = G_ .. L["Run:|r "] .. (st.done and (GR .. "erledigt|r") or (st.run and (OK .. "bereit|r"))
-			or (lvl < (d.minLevel or 0) and (NO .. (L["from level %d|r"]):format(d.minLevel)) or (NO .. (L["%d pre-quests not in the log|r"]):format(#st.missing))))
-		if type(d.prepare) == "table" and #d.prepare > 0 then
-			lines[#lines + 1] = ""
-			lines[#lines + 1] = G_ .. L["Take before:|r"]
-			for _, q in ipairs(d.prepare) do
-				local where = C_QuestLog.GetLogIndexForQuestID(q) and (OK .. L["in the log|r"])   -- (done = no longer in the log: the run is past)
-					or ((C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(q)) and (GR .. "erledigt|r"))
-					or (NO .. "fehlt|r")
-				lines[#lines + 1] = "  " .. D.QuestName(q) .. "  " .. where
-			end
-		end
-		if type(d.inside) == "table" and #d.inside > 0 then
-			lines[#lines + 1] = ""
-			lines[#lines + 1] = G_ .. L["In the dungeon:|r"]
-			for _, q in ipairs(d.inside) do lines[#lines + 1] = "  " .. D.QuestName(q) end
-		end
-		local e = d.entrance
-		if e and e.m then
-			local info = C_Map.GetMapInfo(e.m)
-			lines[#lines + 1] = ""
-			lines[#lines + 1] = G_ .. L["Entrance:|r "] .. (info and info.name or (L["Map "] .. e.m))
-				.. (e.x and ("  %.1f, %.1f"):format(e.x * 100, e.y * 100) or "")
-		end
-		local j = D.Journal and D.Journal(d)
-		if j and type(j.desc) == "string" and j.desc ~= "" then
-			local desc = j.desc
-			if #desc > 320 then desc = desc:sub(1, 320):gsub("%s+%S*$", "") .. " …" end
-			lines[#lines + 1] = ""
-			lines[#lines + 1] = "|cff8a8a8a" .. desc .. "|r"
-		end
-		c.body:SetText(table.concat(lines, "\n"))
-		c.way:SetShown(e ~= nil)
-		c.unhide:SetShown(D.BannerHidden and D.BannerHidden(d.key) or false)
-		c.unhide:SetScript("OnClick", function()
-			D.ShowBanner(d.key)
-			c.unhide:Hide()
-		end)
-		c.plan:SetScript("OnClick", function() if ns.Replan then ns.Replan.Request(d.key or d.name) end end)
-		c.way:SetScript("OnClick", function()
-			if D.Waypoint(d) then print(L["|cff34c759made four Saga|r: Waypoint to the entrance of "] .. (d.name or d.key) .. L[" set."])
-			else print(L["|cff34c759made four Saga|r: Waypoint did not work."]) end
-		end)
-	end
-
-	function DG.refresh()
-		if DG.split then DG.split.SetEntries(DG.entries()) end
-	end
-	-- (Dungeons.lua calls this on each check: quest log, level)
-	if ns.Dungeons then
-		ns.Dungeons.onChange = function() if DG.split and DG.split.list and DG.split.list:IsVisible() then DG.refresh() end end
-	end
-end
-
 local function build()
-	win = ns.NativeWindow.New({ name = "madefour_saga_planframe", title = L["Your plan"], icon = "Interface\\Icons\\INV_Misc_Map_01",
-		width = 760, height = 560 })
-	win:AddTab({ key = "steps", title = L["Steps"], icon = "Interface\\Icons\\INV_Misc_Map_01", build = function(page)
+	-- the Adventure Guide's frame: breadcrumb bar, search box top right, tabs at the bottom
+	win = ns.JournalWindow.New({ name = "madefour_saga_planframe", title = L["Your plan"], icon = "Interface\\Icons\\INV_Misc_Map_01",
+		width = 800, height = 560 })
+	win:AddTab({ key = "steps", title = L["Steps"], build = function(page)
 		split = ns.NativeWindow.Split(page, { listWidth = 340, onSelect = showStep, folded = true,
 			cardAtlas = "Profession-background-card-leatherworking" })
 	end, onShow = function() PV.Refresh(true) end })
-	win:AddTab({ key = "overview", title = L["Overview"], icon = "Interface\\Icons\\INV_Misc_Note_01", build = function(page)
+	win:AddTab({ key = "overview", title = L["Overview"], build = function(page)
 		local p = ns.NativeWindow.Panel(page, "Plan")
 		p:SetPoint("TOPLEFT", 0, -4)
 		p:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -516,10 +348,10 @@ local function build()
 		overview.pending:SetPoint("RIGHT", p, "RIGHT", -20, 0)
 		overview.pending:SetJustifyH("LEFT")
 	end, onShow = fillOverview })
-	win:AddTab({ key = "dungeons", title = "Dungeons", icon = "Interface\\Icons\\INV_Misc_Key_14", build = function(page)
-		DG.split = ns.NativeWindow.Split(page, { listWidth = 340, onSelect = DG.show,
-			cardAtlas = "Profession-background-card-leatherworking" })
-	end, onShow = DG.refresh })
+	-- the dungeons as the journal's book (DungeonJournal.lua)
+	local DJ = ns.DungeonJournal
+	win:AddTab({ key = "dungeons", title = L["Dungeons"], build = DJ.build, onShow = DJ.home, home = DJ.home,
+		search = DJ.search })
 end
 
 -- jump: select the current step in the list (opening, or the step changed)

@@ -13,6 +13,7 @@ local COLS = {
 	{ "ms/call", 58, "RIGHT" }, { "ms max", 58, "RIGHT" },
 }
 local panel, head1, head2, head3, colHead, rows, ticker = nil, nil, nil, nil, {}, {}, nil
+local MEM_EVERY, memAt = 30, nil
 local hist = {}   -- { t, fn = { name -> { kb, n, ms } }, mem = Saga KB, lua = all Lua KB }
 
 local function saved()
@@ -25,7 +26,13 @@ local function snapshot()
 	local p = madefour_saga_db and madefour_saga_db.perf
 	local fn = {}
 	for name, f in pairs(p and p.fn or {}) do fn[name] = { kb = f.kb or 0, n = f.n or 0, ms = f.total or 0, max = f.max or 0 } end
-	if UpdateAddOnMemoryUsage then pcall(UpdateAddOnMemoryUsage) end
+	-- (UpdateAddOnMemoryUsage walks every addon's memory - with a few hundred MB of Lua it stalls the game for 100 ms
+	-- and more, and the client's profiler counts that as Saga's time: so only every MEM_EVERY seconds, Saga's figure in
+	-- between is the last one read)
+	if UpdateAddOnMemoryUsage and (not memAt or GetTime() - memAt >= MEM_EVERY) then
+		memAt = GetTime()
+		pcall(UpdateAddOnMemoryUsage)
+	end
 	return { t = GetTime(), fn = fn, mem = GetAddOnMemoryUsage and GetAddOnMemoryUsage(ADDON) or 0, lua = collectgarbage("count") }
 end
 

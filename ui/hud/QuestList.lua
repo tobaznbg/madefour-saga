@@ -314,8 +314,22 @@ end
 -- frame -------------------------------------------------------------------------------------------------------------
 -- a click on a quest opens the game's quest log at it: the classic log frame where the client has one, else the map's
 -- quest details
+local openAfterFight
 local function openQuest(q)
-	if InCombatLockdown() then return end
+	if InCombatLockdown() then
+		-- (the map opens in a fight too; the old quest log is a protected panel: that one after the fight)
+		if QuestMapFrame_OpenToQuestDetails and pcall(QuestMapFrame_OpenToQuestDetails, q) then return end
+		if not openAfterFight then
+			openAfterFight = CreateFrame("Frame")
+			openAfterFight:SetScript("OnEvent", function(self)
+				self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+				if self.q then local w = self.q; self.q = nil; ns.OpenQuest(w) end
+			end)
+		end
+		openAfterFight.q = q
+		openAfterFight:RegisterEvent("PLAYER_REGEN_ENABLED")
+		return
+	end
 	-- Forever's "Karte & Questlog" (the map with the quest log beside it): straight to the quest's details
 	if QuestMapFrame_OpenToQuestDetails and pcall(QuestMapFrame_OpenToQuestDetails, q) then return end
 	local idx = (C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q)) or (GetQuestLogIndexByID and GetQuestLogIndexByID(q))
@@ -465,6 +479,8 @@ local function stack()
 	end
 	frame.stackNavH = docked and math.floor((nav:GetHeight() or 0) + 0.5) or nil
 	frame.stackBH = bh
+	-- (moved: which rows lie in the view - and take the mouse - is worked out anew once the new place is laid out)
+	if frame.updateThumb then C_Timer.After(0, frame.updateThumb) end
 end
 ns.QuestListStack = stack
 -- moving the stack: its root - the docked navi window, else the list - moves; its top right is saved
@@ -946,12 +962,13 @@ local function build()
 	frame:HookScript("OnHide", function() frame.ground:Hide() end)
 	-- (the navi window comes and goes on its own: the stack again when it did, the ground follows)
 	C_Timer.NewTicker(0.25, function()
+		-- (the step window - StepWindow.lua - not the list's own step block ns.QuestNav.nav, which never docks)
 		local nav = _G.madefour_saga_guideframe
 		-- a shown, undocked window docks once the list is there
-		if ns.QuestNav.nav and ns.QuestNav.nav:IsShown() and not ns.QuestNav.nav.docked and frame:IsShown() and ns.GuideDock then ns.GuideDock() end
-		local docked = (ns.QuestNav.nav and ns.QuestNav.nav:IsShown() and ns.QuestNav.nav.docked) and true or false
+		if nav and nav:IsShown() and not nav.docked and frame:IsShown() and ns.GuideDock then ns.GuideDock() end
+		local docked = (nav and nav:IsShown() and nav.docked) and true or false
 		if docked ~= lastDocked then stack()
-		elseif docked and not InCombatLockdown() and frame.stackNavH ~= math.floor((ns.QuestNav.nav:GetHeight() or 0) + 0.5) then stack()
+		elseif docked and not InCombatLockdown() and frame.stackNavH ~= math.floor((nav:GetHeight() or 0) + 0.5) then stack()
 		elseif not InCombatLockdown() and frame:IsShown() then
 			local bn = ns.DungeonBanner   -- (the dungeon banner came or went, also after a fight)
 			if (frame.stackBH or 0) ~= ((bn and bn:IsShown()) and math.floor(bn:GetHeight() + 4.5) or 0) then stack() end

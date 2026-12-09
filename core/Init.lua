@@ -8,7 +8,8 @@ local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 ns.VERSION = meta and meta(ADDON, "Version") or "?"
 ns.ADDON = ADDON
 
--- event bus: "step" (index), "guide" (id), "guideview", "settings" (key, value), "kill" (npc id), "landed",
+-- event bus: "step" (index), "guide" (id), "guideview", "settings" (key, value), "kill" (npc id), "landed", "taximap"
+-- (flight map opened or a new flight point learned), "hearth" (hearthstone / Astral Recall cast),
 -- "inbox" (a plan came in while playing)
 local listeners = {}
 function ns.On(name, fn)

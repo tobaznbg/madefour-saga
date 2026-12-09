@@ -1,11 +1,11 @@
 ## Interface: 16001
-## Title: Saga |cff34c759v0.57.0|r
+## Title: Saga |cff34c759v0.61.9|r
 ## Category: made four
 ## IconTexture: Interface\AddOns\madefour-saga\media\saga_icon
 ## Notes: Enhanced Questing Experience - a live leveling plan for your character: the next step, the way there on the map, your quests in order. Plans come through made four Data. /m4-saga
 ## Notes-deDE: Enhanced Questing Experience – ein lebendiger Levelplan für deinen Charakter: der nächste Schritt, der Weg auf der Karte, deine Quests in der richtigen Reihenfolge. Pläne kommen über made four Data. /m4-saga
 ## Author: fynix
-## Version: 0.57.0
+## Version: 0.61.9
 ## SavedVariables: madefour_saga_db
 ## Dependencies: madefour-data
 
@@ -45,6 +45,8 @@ map\Nameplates.lua
 map\NpcMark.lua
 logic\QuestItem.lua
 ui\kit\NativeWindow.lua
+ui\kit\JournalWindow.lua
+ui\menu\DungeonJournal.lua
 ui\menu\PlanView.lua
 ui\menu\Settings.lua
 ui\hud\QuestNav.lua
@@ -57,3 +59,4 @@ core\Slash.lua
 # development only: the release removes dev\ and these lines
 dev\Garbage.lua
 dev\StepDebug.lua
+dev\DungeonDemo.lua

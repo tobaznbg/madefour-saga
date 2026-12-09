@@ -1065,6 +1065,10 @@ fill = function()
 	end
 	if (s.cls or ns.IsClassQuest(s.q)) and ns.ClassTag then head = head .. "  ·  " .. ns.ClassTag() end
 	win.head:SetText(head)
+	-- a flight on two lines (StepText.FlyName): from, then an arrow and the destination
+	if s.k == "fly" and ns.StepText.FlyName(s) then name = ns.StepText.FlyName(s) end
+	-- (a long destination may wrap: one line more for a flight)
+	if win.name.SetMaxLines then win.name:SetMaxLines(s.k == "fly" and 3 or 2) end
 	win.name:SetText(qicon .. ((s.k ~= "fly" and s.q and ns.TrackerQuestTitle and ns.TrackerQuestTitle(s.q, name)) or name))
 	-- the quest's own time (Recorder.lua: online while open, accept -> objectives done) where no NPC is shown
 	local qline = ""
@@ -1255,6 +1259,7 @@ end
 -- group finder's eye for the dungeon guide; a click shows the character's next guide (its progress is kept) the guides
 -- to switch between: no dungeon guide of a dungeon run or done (Dungeons.lua State), none marked done by the made four
 -- app; the one shown always
+ns.SelectGuide = function(g) selectGuide(g, true) end   -- (the plan window's dungeon book)
 ns.SwitchGuides = function()
 	local out, D = {}, ns.Dungeons
 	for _, g in ipairs(guides or {}) do

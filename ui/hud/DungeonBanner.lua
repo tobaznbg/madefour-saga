@@ -30,6 +30,16 @@ end
 -- a match. D.Image stays the fallback.
 D.JOURNAL_COORD = { 0, 0.68359375, 0, 0.7421875 }   -- the part of a button image the journal shows (174 x 95 of 256 x 128)
 local jlist, jof = nil, {}
+D.JOURNAL_IDS = {
+	{ "ragefire", 226 }, { "flammenschlund", 226 }, { "deadmines", 63 }, { "todesminen", 63 }, { "wailing", 240 },
+	{ "wehklagens", 240 }, { "shadowfang", 64 }, { "schattenfang", 64 }, { "blackfathom", 227 }, { "tiefschwarze", 227 },
+	{ "stockade", 238 }, { "verlies", 238 }, { "gnomeregan", 231 }, { "razorfen kraul", 233 }, { "kral der klingenhauer", 233 },
+	{ "razorfen downs", 234 }, { "hügel der klingenhauer", 234 }, { "scarlet halls", 311 }, { "scharlachroten hallen", 311 },
+	{ "scarlet monastery", 316 }, { "scharlachrote kloster", 316 }, { "uldaman", 239 }, { "zul'farrak", 241 },
+	{ "maraudon", 232 }, { "sunken temple", 237 }, { "atal'hakkar", 237 }, { "versunkene tempel", 237 },
+	{ "blackrock depths", 228 }, { "schwarzfelstiefen", 228 }, { "lower blackrock", 229 }, { "unteren schwarzfelsspitze", 229 },
+	{ "dire maul", 230 }, { "düsterbruch", 230 }, { "scholomance", 246 }, { "stratholme", 236 },
+}
 local function jnorm(s)
 	s = tostring(s or ""):lower()
 	for _, a in ipairs({ "der ", "die ", "das ", "the " }) do
@@ -46,9 +56,9 @@ local function journalList()
 		for tier = 1, EJ_GetNumTiers() do
 			EJ_SelectTier(tier)
 			for i = 1, 80 do
-				local jid, name, desc, _, button = EJ_GetInstanceByIndex(i, false)
+				local jid, name, desc, _, button, lore = EJ_GetInstanceByIndex(i, false)
 				if not jid then break end
-				jlist[#jlist + 1] = { id = jid, n = jnorm(name), name = name, desc = desc, button = button }
+				jlist[#jlist + 1] = { id = jid, n = jnorm(name), name = name, desc = desc, button = button, lore = lore }
 			end
 		end
 		if cur then EJ_SelectTier(cur) end
@@ -70,6 +80,16 @@ function D.Journal(d)
 	if not hit then   -- (a longer or shorter name of the same dungeon: one contains the other)
 		for _, e in ipairs(journalList()) do
 			if #e.n >= 5 and #a >= 5 and (a:find(e.n, 1, true) or e.n:find(a, 1, true)) then hit = e break end
+		end
+	end
+	if not hit and EJ_GetInstanceInfo then   -- (the journal's id of a classic dungeon, by its English or German name)
+		local s = ((d.key or "") .. " " .. (d.name or "")):lower()
+		for _, e in ipairs(D.JOURNAL_IDS) do
+			if s:find(e[1], 1, true) then
+				local ok, name, desc, _, button, lore = pcall(EJ_GetInstanceInfo, e[2])
+				if ok and name then hit = { id = e[2], n = jnorm(name), name = name, desc = desc, button = button, lore = lore } end
+				break
+			end
 		end
 	end
 	jof[d.key] = hit or false
@@ -94,9 +114,31 @@ function D.SetPicture(tex, d, w, h)
 		end
 		return true
 	end
+	if j and j.lore and j.lore ~= "" and j.lore ~= 0 then   -- (no button image: the lore picture, 390 x 336 of 512 x 512)
+		tex:SetTexture(j.lore)
+		local c = { 0, 0.76171875, 0, 0.65625 }
+		local want, have = h / w, 336 / 390
+		if want < have then
+			local k = (c[4] - c[3]) * want / have
+			tex:SetTexCoord(c[1], c[2], (c[3] + c[4]) / 2 - k / 2, (c[3] + c[4]) / 2 + k / 2)
+		else
+			local k = (c[2] - c[1]) * have / want
+			tex:SetTexCoord((c[1] + c[2]) / 2 - k / 2, (c[1] + c[2]) / 2 + k / 2, c[3], c[4])
+		end
+		return true
+	end
 	tex:SetTexture(D.Image(d))
-	local f = (h / w) * (4 / 3)   -- (the loading screens are 4:3 squeezed into a square)
-	tex:SetTexCoord(0, 1, 0.5 - f / 2, 0.5 + f / 2)
+	-- (a loading screen: 4:3 squeezed into a square, gold bars at the top and bottom - only the picture between them,
+	-- cut to w x h around its middle)
+	local y1, y2 = 0.085, 0.815
+	local have, want = 4 / (3 * (y2 - y1)), w / h
+	if want > have then
+		local k, m = (y2 - y1) * have / want, (y1 + y2) / 2
+		tex:SetTexCoord(0, 1, m - k / 2, m + k / 2)
+	else
+		local k = want / have
+		tex:SetTexCoord(0.5 - k / 2, 0.5 + k / 2, y1, y2)
+	end
 	return false
 end
 
