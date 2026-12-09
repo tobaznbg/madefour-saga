@@ -1,0 +1,58 @@
+## Interface: 16001
+## Title: Saga |cff34c759v0.57.0|r
+## Category: made four
+## IconTexture: Interface\AddOns\madefour-saga\media\saga_icon
+## Notes: Enhanced Questing Experience - a live leveling plan for your character: the next step, the way there on the map, your quests in order. Plans come through made four Data. /m4-saga
+## Notes-deDE: Enhanced Questing Experience – ein lebendiger Levelplan für deinen Charakter: der nächste Schritt, der Weg auf der Karte, deine Quests in der richtigen Reihenfolge. Pläne kommen über made four Data. /m4-saga
+## Author: fynix
+## Version: 0.57.0
+## SavedVariables: madefour_saga_db
+## Dependencies: madefour-data
+
+core\Init.lua
+core\Geo.lua
+core\Quests.lua
+core\Locale.lua
+locale\deDE.lua
+core\Perf.lua
+data\TaxiNodes.lua
+sense\Flight.lua
+sense\QuestClock.lua
+sense\Kills.lua
+sense\Drops.lua
+logic\QuestState.lua
+logic\XpRate.lua
+logic\Navigation.lua
+logic\Progress.lua
+logic\Plan.lua
+logic\DungeonRun.lua
+logic\StepText.lua
+logic\Session.lua
+logic\QuestArea.lua
+logic\Detours.lua
+ui\hud\StepIcon.lua
+ui\hud\StepWindow.lua
+logic\Dungeons.lua
+logic\PlanDrift.lua
+logic\RunSteps.lua
+ui\hud\DungeonBanner.lua
+logic\Escort.lua
+map\RouteCommon.lua
+map\WorldRoute.lua
+map\MiniRoute.lua
+map\Nameplates.lua
+map\NpcMark.lua
+logic\QuestItem.lua
+ui\kit\NativeWindow.lua
+ui\menu\PlanView.lua
+ui\menu\Settings.lua
+ui\hud\QuestNav.lua
+ui\hud\QuestList.lua
+ui\dialogs\Report.lua
+ui\dialogs\Rating.lua
+ui\dialogs\VersionNotice.lua
+ui\MinimapButton.lua
+core\Slash.lua
+# development only: the release removes dev\ and these lines
+dev\Garbage.lua
+dev\StepDebug.lua
