@@ -335,6 +335,29 @@ C_Timer.NewTicker(30, function()
 	if s and s.k == "hearth" and ns.GuideRefresh then pcall(ns.GuideRefresh) end
 end)
 
+-- the professions with their skill (the planner leaves out quests that need one the character lacks): skill line ids
+-- by the client's names (the classic skill list has no ids). nil when unknown - a collapsed header hides lines, or a
+-- client language not listed here: the line then stays out and the planner takes no profession quest.
+local PROFESSION = {
+	Alchemy = 171, Blacksmithing = 164, Cooking = 185, Enchanting = 333, Engineering = 202, ["First Aid"] = 129,
+	Fishing = 356, Herbalism = 182, Leatherworking = 165, Mining = 186, Skinning = 393, Tailoring = 197,
+	Alchimie = 171, Schmiedekunst = 164, Kochkunst = 185, Verzauberkunst = 333, Ingenieurskunst = 202,
+	["Erste Hilfe"] = 129, Angeln = 356, ["Kräuterkunde"] = 182, Lederverarbeitung = 165, Bergbau = 186,
+	["Kürschnerei"] = 393, Schneiderei = 197,
+}
+local PROFESSION_LOCALES = { enUS = true, enGB = true, deDE = true }
+local function professions()
+	if not (GetNumSkillLines and GetSkillLineInfo) or not PROFESSION_LOCALES[GetLocale()] then return nil end
+	local out = {}
+	for i = 1, GetNumSkillLines() do
+		local name, isHeader, isExpanded, rank = GetSkillLineInfo(i)
+		if isHeader and not isExpanded then return nil end
+		local id = not isHeader and PROFESSION[name]
+		if id then out[#out + 1] = id .. ":" .. (tonumber(rank) or 0) end
+	end
+	return table.concat(out, ",")
+end
+
 local function sessionString()
 	local name, realm = UnitFullName("player")
 	realm = (realm and realm ~= "") and realm or (GetRealmName() or "")
@@ -368,6 +391,8 @@ local function sessionString()
 	lines[#lines + 1] = "tc=" .. table.concat(maps, ",")
 	lines[#lines + 1] = "r=" .. reputations()
 	lines[#lines + 1] = "m=" .. (GetMoney() or 0)
+	local sk = professions()
+	if sk then lines[#lines + 1] = "sk=" .. sk end
 	lines[#lines + 1] = "s=" .. date("%Y-%m-%d %H:%M:%S")
 	return "SAGA1:" .. base64(table.concat(lines, "\n")), nd, nl, #known
 end
