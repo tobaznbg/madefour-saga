@@ -33,6 +33,7 @@ logic\Detours.lua
 ui\hud\StepIcon.lua
 ui\hud\StepWindow.lua
 logic\Dungeons.lua
+logic\Replan.lua
 logic\PlanDrift.lua
 logic\RunSteps.lua
 ui\hud\DungeonBanner.lua

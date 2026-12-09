@@ -287,6 +287,7 @@ local function fillOverview()
 	local steps, idx, plan = state()
 	local v = overview.values
 	if overview.del then overview.del:SetEnabled(plan ~= nil) end
+	if overview.pending then overview.pending:SetText(ns.Replan and ns.Replan.Text() or "") end
 	if not (steps and plan) then for _, x in ipairs(v) do x:SetText("–") end return end
 	local rest, total, quests = 0, 0, 0
 	for j, s in ipairs(steps) do
@@ -370,6 +371,11 @@ do
 			c.unhide:SetSize(180, 24)
 			c.unhide:SetPoint("LEFT", c.way, "RIGHT", 8, 0)
 			c.unhide:SetText(L["Show the banner again"])
+			-- this dungeon's pre-quest guide from the cloud (logic/Replan.lua)
+			c.plan = CreateFrame("Button", nil, card, "UIPanelButtonTemplate")
+			c.plan:SetSize(180, 24)
+			c.plan:SetPoint("BOTTOMLEFT", c.way, "TOPLEFT", 0, 8)
+			c.plan:SetText(L["Plan the pre-quests"])
 		end
 		if DG.split and DG.split.empty then DG.split.empty:Hide() end
 		local D = ns.Dungeons
@@ -450,6 +456,7 @@ do
 			D.ShowBanner(d.key)
 			c.unhide:Hide()
 		end)
+		c.plan:SetScript("OnClick", function() if ns.Replan then ns.Replan.Request(d.key or d.name) end end)
 		c.way:SetScript("OnClick", function()
 			if D.Waypoint(d) then print(L["|cff34c759made four Saga|r: Waypoint to the entrance of "] .. (d.name or d.key) .. L[" set."])
 			else print(L["|cff34c759made four Saga|r: Waypoint did not work."]) end
@@ -498,6 +505,16 @@ local function build()
 			if plan then StaticPopup_Show("MADEFOUR_SAGA_REMOVE_PLAN") end
 		end)
 		overview.del = del
+		-- a new plan from the cloud, asked for here (logic/Replan.lua: reloads the game so the app gets the request)
+		local again = CreateFrame("Button", nil, p, "UIPanelButtonTemplate")
+		again:SetSize(140, 24)
+		again:SetPoint("LEFT", del, "RIGHT", 8, 0)
+		again:SetText(L["Plan anew"])
+		again:SetScript("OnClick", function() if ns.Replan then ns.Replan.Request(nil) end end)
+		overview.pending = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		overview.pending:SetPoint("BOTTOMLEFT", del, "TOPLEFT", 0, 10)
+		overview.pending:SetPoint("RIGHT", p, "RIGHT", -20, 0)
+		overview.pending:SetJustifyH("LEFT")
 	end, onShow = fillOverview })
 	win:AddTab({ key = "dungeons", title = "Dungeons", icon = "Interface\\Icons\\INV_Misc_Key_14", build = function(page)
 		DG.split = ns.NativeWindow.Split(page, { listWidth = 340, onSelect = DG.show,

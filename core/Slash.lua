@@ -68,6 +68,7 @@ SlashCmdList.MADEFOURSAGA = function(msg)
 	end
 	if cmd:match("^session") then madefour_saga_Session()
 	elseif cmd:match("^einst") or cmd:match("^settings") or cmd:match("^optionen") then if madefour_saga_SettingsToggle then madefour_saga_SettingsToggle() end
+	elseif cmd:match("^neu") or cmd:match("^replan") then if ns.Replan then ns.Replan.Request(nil) end
 	elseif cmd:match("^plan") then if madefour_saga_PlanToggle then madefour_saga_PlanToggle() end
 	elseif cmd:match("^guides") then madefour_saga_GuideCmd("guides", cmd:match("^guides%s+(%d+)"))
 	elseif cmd:match("^guide") then madefour_saga_GuideCmd("guide")
@@ -105,6 +106,7 @@ SlashCmdList.MADEFOURSAGA = function(msg)
 		print(L["|cff34c759made four Saga|r: /m4-saga einstellungen  – settings (also Shift-click on the minimap button)"])
 		print(L["|cff34c759made four Saga|r: /m4-saga guide  – step window on / off;  /m4-saga skip / back  – step forward / back"])
 		print(L["|cff34c759made four Saga|r: /m4-saga guides  – show and pick the active guides;  /m4-saga guides 2  – show guide 2"])
+		print(L["|cff34c759made four Saga|r: /m4-saga neu  – ask the cloud for a new plan (the game reloads, the app tells you when it is done)"])
 		print(L["|cff34c759made four Saga|r: /m4-saga karte  – route of the next steps on the world map on / off"])
 		print(L["|cff34c759made four Saga|r: /m4-saga plaketten  – nameplates of friendly NPCs on / off (a symbol over the next NPC)"])
 		print(L["|cff34c759made four Saga|r: /m4-saga session  – your game state as text"])
