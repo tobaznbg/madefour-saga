@@ -10,7 +10,12 @@ local ctx = ns.QuestState.ctx
 
 -- "Stufe bis 60" / "Dungeon-Vorquests"
 local function kindText(g)
-	if g.kind == "dungeon" then return g.dungeon and (L["Pre-quests "] .. g.dungeon) or L["Dungeon pre-quests"] end
+	if g.kind == "dungeon" then
+		if not g.dungeon then return L["Dungeon pre-quests"] end
+		-- the plan names the dungeon by its key: the readiness list has its name
+		local d = ns.Dungeons and ns.Dungeons.Match and ns.Dungeons.Match(g.dungeon)
+		return L["Pre-quests "] .. tostring(d and d.name or g.dungeon)
+	end
 	if g.kind == "goal" then return L["Quest goal"] end
 	return L["Level up to "] .. tostring(g.targetLevel or 60)
 end
