@@ -150,7 +150,10 @@ local function journalBoss(src, byEnc)
 	return src.name and byEnc["n:" .. src.name:lower()]
 end
 -- room for the boss's little portrait (a dark disc; the model from the npc id lies over it - ns.RunFaces)
-local FACE = "|TInterface\\CHARACTERFRAME\\TempPortraitAlphaMask:22:22:0:0:64:64:0:64:0:64:25:25:25|t "
+-- room left of a boss block for his portrait (FACE_PX square, placed by ns.RunFaces): the boss's name and the
+-- objectives under it start right of it (a texture one pixel high and FACE_PX + 6 wide, hidden under the portrait)
+local FACE_PX = 40
+local FACE = "|TInterface\\CHARACTERFRAME\\TempPortraitAlphaMask:1:" .. (FACE_PX + 6) .. ":0:0:64:64:0:64:0:64:0:0:0|t"
 -- the portraits: a model per boss line of the dungeon view, set from the npc id as the navi window's portrait, placed
 -- by measuring the text above its line; a dead boss gets the red X of the boss tracker
 function ns.RunFaces(win, faces, lines)
@@ -174,10 +177,10 @@ function ns.RunFaces(win, faces, lines)
 		local f = pool[k]
 		if not f then
 			f = CreateFrame("PlayerModel", nil, win)
-			f:SetSize(20, 20)
+			f:SetSize(FACE_PX, FACE_PX)
 			f.x = f:CreateTexture(nil, "OVERLAY")
 			f.x:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
-			f.x:SetSize(16, 16); f.x:SetPoint("CENTER")
+			f.x:SetSize(FACE_PX * 0.7, FACE_PX * 0.7); f.x:SetPoint("CENTER")
 			-- still, not moving: the stand pose frozen, again once loaded
 			f.still = function(self)
 				if self.FreezeAnimation then pcall(self.FreezeAnimation, self, 0, 0, 0) end
@@ -244,7 +247,7 @@ function ns.RunView()
 							local miss = dead and L["  |cffff5a4a(dead – loot?)|r"] or ""
 							if boss then
 								add("b" .. (boss.name or "?"), { boss = boss, jb = jb, title = jb and jb.name or boss.name or "?" },
-									"|cffcccccc" .. label .. " " .. cnt .. "|r  |cff8e8e93" .. D.QuestName(q) .. "|r" .. miss)
+									"|cffcccccc" .. label .. " " .. cnt .. "|r" .. miss)   -- (under its boss: the objective, no quest title)
 							else
 								add("q" .. q, { title = D.QuestName(q) }, "|cffcccccc" .. label .. " " .. cnt .. "|r")
 							end
@@ -276,17 +279,27 @@ function ns.RunView()
 			if g.boss.id then faces[#faces + 1] = { line = #lines + 1, npc = g.boss.id, dead = dead } end
 			lines[#lines + 1] = (g.boss.id and FACE or "") .. (dead and "|cff8e8e93" or "|cffffd100")
 				.. (jb and (jb.idx .. ". ") or "") .. g.title .. (dead and L["  (dead)"] or "") .. "|r" .. where
-			for _, it in ipairs(g.items) do lines[#lines + 1] = "      " .. it end
-			if not dead and not who then who = L["Next boss: |cffffd100"] .. g.title .. "|r" .. where end
+			-- the objectives under the name, right of the portrait; the block as tall as the portrait (three lines)
+			local face = g.boss.id and FACE or "      "
+			for _, it in ipairs(g.items) do lines[#lines + 1] = face .. it end
+			if g.boss.id then for _ = #g.items + 1, 2 do lines[#lines + 1] = " " end end
 		else
 			if not quests then lines[#lines + 1] = " "; quests = true end
 			lines[#lines + 1] = "|cffd8c9a3" .. g.title .. "|r  " .. table.concat(g.items, "  ·  ")
 		end
 	end
 	if #take > 0 or #notlog > 0 or #fin > 0 then lines[#lines + 1] = " " end
-	if #take > 0 then lines[#lines + 1] = L["|cffffd100Take inside:|r |cffcccccc"] .. table.concat(take, ", ") .. "|r" end
-	if #notlog > 0 then lines[#lines + 1] = L["|cffff5a4aNot in the log:|r |cffcccccc"] .. table.concat(notlog, ", ") .. "|r" end
-	if #fin > 0 then lines[#lines + 1] = L["|cff34c759Done:|r |cff8e8e93"] .. table.concat(fin, ", ") .. "|r" end
+	-- (a heading, then one quest per line)
+	local function list(head, names)
+		if #names == 0 then return end
+		lines[#lines + 1] = head .. "|r"
+		for _, n in ipairs(names) do lines[#lines + 1] = "      " .. n end
+	end
+	list(L["|cffffd100Take inside:|r |cffcccccc"], take)
+	list(L["|cffff5a4aNot in the log:|r |cffcccccc"], notlog)
+	-- (nothing left to do inside: said so, the finished quests under it)
+	local allDone = #fin > 0 and #order == 0 and #take == 0 and #notlog == 0
+	list(allDone and L["|cff34c759All quests done – off to turn them in:|r |cff8e8e93"] or L["|cff34c759Done:|r |cff8e8e93"], fin)
 	local hint
 	if #later > 0 or (run.runs or 1) > 1 then
 		hint = ("|cffd8c9a3%s|r"):format(((run.runs or 1) > 1 and (L["%d runs needed"]):format(run.runs) or L["After the run"])

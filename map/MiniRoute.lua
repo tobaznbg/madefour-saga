@@ -550,18 +550,23 @@ local function placeMinimap()
 		for _, t in ipairs(ns.alsoSteps) do
 			local oa = ns.QuestArea.Of(t)
 			if oa and oa.cont == pc then
-				local O, n = polyScratch, 0
-				for _, v in ipairs(oa.poly) do
-					local ex, ny = -(v[2] - py), v[1] - px
-					if rotate then ex, ny = ex * cs + ny * sn, -ex * sn + ny * cs end
-					n = n + 1
-					O[2 * n - 1], O[2 * n] = ex * perYard, ny * perYard
-				end
-				for k = 1, n do
-					local k2 = k % n + 1
-					local ax, ay, bx, by = O[2 * k - 1], O[2 * k], O[2 * k2 - 1], O[2 * k2]
-					miniSegment(ax, ay, bx, by, r, ALSO_COLOR, 0.18, 2.6, GLOW)
-					miniSegment(ax, ay, bx, by, r, ALSO_COLOR, 0.7, 0.8, SOFT)
+				for _, part in ipairs(oa.parts) do
+					if not ns.QuestArea.PartDone(t, part) then
+						local f = part.main and 1 or 0.4
+						local O, n = polyScratch, 0
+						for _, v in ipairs(part.poly) do
+							local ex, ny = -(v[2] - py), v[1] - px
+							if rotate then ex, ny = ex * cs + ny * sn, -ex * sn + ny * cs end
+							n = n + 1
+							O[2 * n - 1], O[2 * n] = ex * perYard, ny * perYard
+						end
+						for k = 1, n do
+							local k2 = k % n + 1
+							local ax, ay, bx, by = O[2 * k - 1], O[2 * k], O[2 * k2 - 1], O[2 * k2]
+							miniSegment(ax, ay, bx, by, r, ALSO_COLOR, 0.18 * f, 2.6, GLOW)
+							miniSegment(ax, ay, bx, by, r, ALSO_COLOR, 0.7 * f, 0.8, SOFT)
+						end
+					end
 				end
 			end
 		end
@@ -581,17 +586,24 @@ local function placeMinimap()
 			return ex * perYard, ny * perYard
 		end
 		local col = qaway and AWAY_COLOR or (qst and COLOR.travel) or COLOR.objective   -- gold: the current step's area
-		local P, n = polyScratch, 0
-		for _, v in ipairs(qarea.poly) do
-			n = n + 1
-			P[2 * n - 1], P[2 * n] = scr(v[1], v[2])
-		end
-		for k = 1, n do
-			local k2 = k % n + 1
-			local ax, ay, bx, by = P[2 * k - 1], P[2 * k], P[2 * k2 - 1], P[2 * k2]
-			-- only the outline, soft with a glow
-			miniSegment(ax, ay, bx, by, r, col, qaway and 0.35 or 0.25, 2.6, GLOW)
-			miniSegment(ax, ay, bx, by, r, col, qaway and 1 or 0.85, 0.9, SOFT)
+		-- one outline per camp: the route's clear, other camps fainter, camps of a finished objective not at all
+		local qs = qst and qst.s
+		for _, part in ipairs(qarea.parts) do
+			if not (qs and ns.QuestArea.PartDone(qs, part)) then
+				local f = part.main and 1 or 0.4
+				local P, n = polyScratch, 0
+				for _, v in ipairs(part.poly) do
+					n = n + 1
+					P[2 * n - 1], P[2 * n] = scr(v[1], v[2])
+				end
+				for k = 1, n do
+					local k2 = k % n + 1
+					local ax, ay, bx, by = P[2 * k - 1], P[2 * k], P[2 * k2 - 1], P[2 * k2]
+					-- only the outline, soft with a glow
+					miniSegment(ax, ay, bx, by, r, col, (qaway and 0.35 or 0.25) * f, 2.6, GLOW)
+					miniSegment(ax, ay, bx, by, r, col, (qaway and 1 or 0.85) * f, part.main and 0.9 or 0.7, SOFT)
+				end
+			end
 		end
 		if qaway and qst.target then
 			local x, y = scr(qst.target[1], qst.target[2])

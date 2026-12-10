@@ -427,36 +427,45 @@ local function draw()
 				local away = qst and qst.away
 				-- gold: the area of the current step, white: the area the walk leads to, red: left
 				local col = away and AWAY_COLOR or (cur and COLOR.travel) or COLOR.objective
-				local P = {}
-				for _, v in ipairs(qa.poly) do
-					local mx, my = ns.QuestArea.ToMap(qa.cont, v[1], v[2], shownMap)
-					if mx then P[#P + 1] = { mx * W, my * H } end
-				end
-				if #P == #qa.poly and #P >= 3 then
-					local cx, cy = 0, 0
-					for _, v in ipairs(P) do cx, cy = cx + v[1], cy + v[2] end
-					cx, cy = cx / #P, cy / #P
-					for k = 1, #P do
-						local a1, b1 = P[k], P[k % #P + 1]
-						-- only the outline, soft with a glow
-						quad(a1[1], a1[2], b1[1], b1[2], half * 4, col, away and 0.35 or 0.25, GLOW)
-						quad(a1[1], a1[2], b1[1], b1[2], half * 1.3, col, away and 1 or 0.85, SOFT)
+				-- one outline per camp (QuestArea.lua parts): the route's camps clear, other camps of the same mobs fainter,
+				-- camps of an objective already done not at all
+				for _, part in ipairs(qa.parts) do
+					if not ns.QuestArea.PartDone(s, part) then
+						local f = part.main and 1 or 0.4
+						local P = {}
+						for _, v in ipairs(part.poly) do
+							local mx, my = ns.QuestArea.ToMap(qa.cont, v[1], v[2], shownMap)
+							if mx then P[#P + 1] = { mx * W, my * H } end
+						end
+						if #P == #part.poly and #P >= 3 then
+							for k = 1, #P do
+								local a1, b1 = P[k], P[k % #P + 1]
+								-- only the outline, soft with a glow
+								quad(a1[1], a1[2], b1[1], b1[2], half * 4, col, (away and 0.35 or 0.25) * f, GLOW)
+								quad(a1[1], a1[2], b1[1], b1[2], half * (part.main and 1.3 or 1), col, (away and 1 or 0.85) * f, SOFT)
+							end
+						end
 					end
 				end
 				-- the "Hier auch" quests' areas, light orange and fainter
 				if cur and ns.alsoSteps then
 					for _, t in ipairs(ns.alsoSteps) do
 						local oa = ns.QuestArea.Of(t)
-						local O = {}
-						for _, v in ipairs(oa and oa.poly or {}) do
-							local mx, my = ns.QuestArea.ToMap(oa.cont, v[1], v[2], shownMap)
-							if mx then O[#O + 1] = { mx * W, my * H } end
-						end
-						if oa and #O == #oa.poly and #O >= 3 then
-							for k = 1, #O do
-								local a1, b1 = O[k], O[k % #O + 1]
-								quad(a1[1], a1[2], b1[1], b1[2], half * 4, ALSO_COLOR, 0.18, GLOW)
-								quad(a1[1], a1[2], b1[1], b1[2], half * 1.1, ALSO_COLOR, 0.7, SOFT)
+						for _, part in ipairs(oa and oa.parts or {}) do
+							if not ns.QuestArea.PartDone(t, part) then
+								local f = part.main and 1 or 0.4
+								local O = {}
+								for _, v in ipairs(part.poly) do
+									local mx, my = ns.QuestArea.ToMap(oa.cont, v[1], v[2], shownMap)
+									if mx then O[#O + 1] = { mx * W, my * H } end
+								end
+								if #O == #part.poly and #O >= 3 then
+									for k = 1, #O do
+										local a1, b1 = O[k], O[k % #O + 1]
+										quad(a1[1], a1[2], b1[1], b1[2], half * 4, ALSO_COLOR, 0.18 * f, GLOW)
+										quad(a1[1], a1[2], b1[1], b1[2], half * 1.1, ALSO_COLOR, 0.7 * f, SOFT)
+									end
+								end
 							end
 						end
 					end

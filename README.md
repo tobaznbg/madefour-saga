@@ -33,5 +33,5 @@ or as text), and Saga's game state for planning goes out through it – only if 
 ## Tests
 
 LuaJIT (Lua 5.1 like the game), from this folder:
-`luajit tests/load_test.lua && luajit tests/geo_test.lua && luajit tests/steptext_test.lua && python3 tests/locale_check.py && python3 tests/toc_check.py`
+`luajit tests/load_test.lua && luajit tests/geo_test.lua && luajit tests/questarea_test.lua && luajit tests/steptext_test.lua && python3 tests/locale_check.py && python3 tests/toc_check.py`
 (the load test loads made four Data and made four Recorder from the neighbouring folders).

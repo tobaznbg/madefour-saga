@@ -290,7 +290,10 @@ local function objectiveLines(s)
 			out[#out + 1] = (o.finished and "|cff8e8e93- " or "|cffffffff- ") .. t .. "|r"
 		end
 	elseif s.obj then
-		for _, o in ipairs(s.obj) do out[#out + 1] = "- " .. (o.need and ("0/" .. o.need .. " ") or "") .. (o.n or "?") end
+		-- (the planner's obj entries carry only places since the camps came: no name - left out)
+		for _, o in ipairs(s.obj) do
+			if type(o) == "table" and o.n then out[#out + 1] = "- " .. (o.need and ("0/" .. o.need .. " ") or "") .. o.n end
+		end
 	end
 	return out
 end
@@ -719,16 +722,25 @@ local function build()
 		end
 		local d, b = vec(m, px, py, x, y)
 		-- waypoint reached: aim at the next one (skip ahead while the following ones are near too)
+		-- (past the path's end the aim is the step's own place, on its own map: the player's position there anew)
 		local guard = pathLen(s)
 		while d and d < WAYPOINT_YD and guard > 0 and NV.wp <= pathLen(s) do
 			guard = guard - 1
 			NV.wp = NV.wp + 1
+			local m0 = m
 			m, x, y = aim(s)
+			if m ~= m0 then px, py = playerOn(m) end
+			if not px then break end
 			d, b = vec(m, px, py, x, y)
 		end
+		if not px then win.arrow:Hide(); win.dist:SetText(""); return end
 		if joinX then d, b = vec(m, px, py, joinX, joinY) end   -- off the route: straight onto it first
 		if s.k == "travel" and s.x then
-			local dt = vec(s.m, px, py, s.x, s.y)
+			-- (px, py are on the path's map; a city's walk can run on the city map while the step's place is given on
+			-- the zone around it: the distance then from the player's position on the step's own map)
+			local sx, sy = px, py
+			if s.m ~= m then sx, sy = playerOn(s.m) end
+			local dt = sx and vec(s.m, sx, sy, s.x, s.y)
 			if dt and dt < ARRIVE_YD and not P.away and not UnitIsDeadOrGhost("player") then setIndex(G.idx + 1); advance(); return end
 		end
 		-- a walk to a quest area: done once the player stands in it
@@ -947,20 +959,26 @@ local function fillDungeon()
 		win.dunShade = win:CreateTexture(nil, "BACKGROUND", nil, -6)
 		win.dunShade:SetAllPoints()
 		win.dunShade:SetColorTexture(0, 0, 0, 0.45)
-		win.dunFade = win:CreateTexture(nil, "BACKGROUND", nil, -5)
-		win.dunFade:SetTexture("Interface/Buttons/WHITE8X8")
-		win.dunFade:SetPoint("BOTTOMLEFT", win.dunBg, "BOTTOMLEFT"); win.dunFade:SetPoint("BOTTOMRIGHT", win.dunBg, "BOTTOMRIGHT")
+		-- (the picture's lower part: the same picture, its alpha running out to nothing at the bottom - no hard edge)
+		win.dunFade = win:CreateTexture(nil, "BACKGROUND", nil, -7)
+		win.dunFade:SetPoint("TOPLEFT", win.dunBg, "BOTTOMLEFT"); win.dunFade:SetPoint("TOPRIGHT", win.dunBg, "BOTTOMRIGHT")
 		if win.dunFade.SetGradient and CreateColor then
-			pcall(win.dunFade.SetGradient, win.dunFade, "VERTICAL", CreateColor(0, 0, 0, 0.6), CreateColor(0, 0, 0, 0))
+			pcall(win.dunFade.SetGradient, win.dunFade, "VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 1))
+		elseif win.dunFade.SetGradientAlpha then
+			win.dunFade:SetGradientAlpha("VERTICAL", 1, 1, 1, 0, 1, 1, 1, 1)
 		end
 	end
 	if DG_ and DG_.Image then
-		win.dunBg:SetTexture(DG_.Image(dd or { name = P.dRun.name }))
+		local img = DG_.Image(dd or { name = P.dRun.name })
+		win.dunBg:SetTexture(img); win.dunFade:SetTexture(img)
 		local w = win:GetWidth() or 330
 		local f = (96 / 330) * (4 / 3)   -- (Dungeons.lua banner: 330 x 96)
-		win.dunBg:SetTexCoord(0, 1, 0.5 - f / 2, 0.5 + f / 2)
-		win.dunBg:SetHeight(w * 96 / 330)
-		win.dunFade:SetHeight(w * 96 / 330 * 0.6)
+		local top, bottom, cut = 0.5 - f / 2, 0.5 + f / 2, 0.15   -- (the upper 15 % solid, the rest fading out)
+		local mid = top + (bottom - top) * cut
+		win.dunBg:SetTexCoord(0, 1, top, mid)
+		win.dunBg:SetHeight(w * 96 / 330 * cut)
+		win.dunFade:SetTexCoord(0, 1, mid, bottom)
+		win.dunFade:SetHeight(w * 96 / 330 * (1 - cut))
 		win.dunBg:Show(); win.dunShade:Show(); win.dunFade:Show()
 	end
 	win.head:SetText("Dungeon")

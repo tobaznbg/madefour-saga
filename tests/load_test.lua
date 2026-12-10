@@ -119,6 +119,24 @@ assert(type(ns.Send) == "function" and type(ns.Get) == "function", "the Data bri
 ns.Send("bug", { q = 1, txt = "test" })
 local box = madefour_data_db.chars["Forever-Lyra"].saga
 assert(box and #box.events == 1 and box.events[1].e == "bug", "a bug report reached Data")
+-- the flight map opened at the flight point the walk leads to (its fp): the walk is done, whatever the coordinates say;
+-- opened at another node it stays
+local QSctx = ns.QuestState.ctx
+Enum = { FlightPathState = { Current = 0, Reachable = 1, Unreachable = 2 } }
+GetTaxiMapID = function() return 1 end
+local at = 23
+C_TaxiMap = { GetAllTaxiNodes = function()
+	return { { nodeID = 23, name = "Orgrimmar, Durotar", state = at == 23 and 0 or 1 },
+		{ nodeID = 25, name = "Crossroads, The Barrens", state = at == 25 and 0 or 1 } }
+end }
+QSctx.G.idx = 3
+ns.GuideProgress.onTaxiMap()
+assert(QSctx.G.idx == 3, "the flight map at another node leaves the walk to the flight master")
+at = 25
+ns.GuideProgress.onTaxiMap()
+assert(QSctx.G.idx == 4, "the flight map at the walk's flight point finishes the walk (now the flight)")
+assert(QSctx.G.lastTaxiMap and QSctx.G.lastTaxiMap.here == 25, "the node the map was opened at is kept for reading")
+runTimers(2)
 -- development commands (dev/, not in releases) still work
 if ns.dev and ns.dev.garbage then
 	local ok, err = pcall(ns.dev.garbage.fn, ""); assert(ok, "dev garbage overlay: " .. tostring(err))

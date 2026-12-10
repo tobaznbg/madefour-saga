@@ -30,6 +30,16 @@ local x, y = ns.ToMap(c, wx, wy, 1411)
 assert(x and y, "a point of one map on another of the same continent")
 assert(ns.ToMap(2, wx, wy, 1411) == nil, "another continent: nil")
 assert(ns.WorldOf(9999, 0.5, 0.5) == nil, "a map without a place in the world: nil")
+-- a city with its own map inside a zone (city 1458 in zone 1420, as Orgrimmar in Durotar or Thunder Bluff in
+-- Mulgore): a place given on the zone is found from the city map, the same point both ways
+MAPS[1420] = { cont = 0, ox = 3000, oy = 3500, w = 4200, h = 2800 }
+MAPS[1458] = { cont = 0, ox = 1300, oy = 1000, w = 960, h = 640 }
+local uc, uwx, uwy = ns.WorldOf(1458, 0.634, 0.483)
+local zx, zy = ns.ToMap(uc, uwx, uwy, 1420)
+assert(zx and zx > 0 and zx < 1 and zy > 0 and zy < 1, "a point of the city map lies inside the zone map")
+local zc, zwx, zwy = ns.WorldOf(1420, zx, zy)
+local bx, by = ns.ToMap(zc, zwx, zwy, 1458)
+assert(near(bx, 0.634) and near(by, 0.483), "and back onto the city map")
 -- the game asked once per map (3 corners), no garbage afterwards
 asked = 0
 if jit then jit.off() end   -- (the compiler keeps its traces in Lua memory too)

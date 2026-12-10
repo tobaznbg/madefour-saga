@@ -630,14 +630,23 @@ local function onTaxiMap()
 	if not ctx.CS then return end
 	ctx.G.taxiNames = nil   -- (the old account-wide list)
 	ctx.CS.taxiNames = ctx.CS.taxiNames or {}
-	local n = 0
+	local n, here = 0, nil
 	-- (no flight map open - a flight point learned by talking to its master: no map id, nothing to read)
 	local taxiMap = GetTaxiMapID and GetTaxiMapID()
 	if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and taxiMap then
+		local FS = Enum and Enum.FlightPathState
 		for _, node in ipairs(C_TaxiMap.GetAllTaxiNodes(taxiMap) or {}) do
-			local unreachable = Enum and Enum.FlightPathState and node.state == Enum.FlightPathState.Unreachable
+			local unreachable = FS and node.state == FS.Unreachable
 			if node.name and not unreachable then ctx.CS.taxiNames[node.name:lower()] = true; n = n + 1 end
+			-- the node the map was opened at (the player stands at its flight master)
+			if FS and FS.Current ~= nil and node.state == FS.Current then here = node.nodeID
+			elseif not here and TaxiNodeGetType and node.slotIndex and TaxiNodeGetType(node.slotIndex) == "CURRENT" then here = node.nodeID end
 		end
+	end
+	-- the walk to this flight master is done, whatever the coordinates say: the current step or one of the next ways
+	-- names this node as its flight point (fp)
+	if here then
+		completed(findAhead(function(s) return s.k == "travel" and s.fp ~= nil and tonumber(s.fp) == here end, 6))
 	end
 	local j = findAhead(function(s)
 		if s.k ~= "learn" then return false end
@@ -649,7 +658,7 @@ local function onTaxiMap()
 	end, 6)
 	-- for reading from the SavedVariables when it does not work: what the flight map showed and what matched
 	local cur = ctx.steps[ctx.G.idx]
-	ctx.G.lastTaxiMap = { at = date("%H:%M:%S"), nodes = n, step = ctx.G.idx, kind = cur and cur.k, name = cur and cur.n, matched = j }
+	ctx.G.lastTaxiMap = { at = date("%H:%M:%S"), nodes = n, here = here, step = ctx.G.idx, kind = cur and cur.k, name = cur and cur.n, matched = j }
 	if j then completed(j) end
 	advance()
 	C_Timer.After(0.2, function() pcall(markTaxiDest) end)
@@ -726,6 +735,13 @@ local function plannedLevel(i)
 	for j = math.min(i, #ctx.steps), 1, -1 do if ctx.steps[j].lvl then return ctx.steps[j].lvl end end
 	for j = i, #ctx.steps do if ctx.steps[j].lvl then return ctx.steps[j].lvl end end
 end
+-- yards to the step's own place: px, py are on map m (the path's); the place is on s.m, which can be another map (a
+-- city's walk on the city map, its place on the zone around it) - then the player's position on s.m
+local function placeDist(s, m, px, py)
+	if not s.x then return nil end
+	if s.m and s.m ~= m then px, py = playerOn(s.m); m = s.m end
+	return px and vec(m, px, py, s.x, s.y)
+end
 -- is the player at / on the way of step i (nil: the step has no place)
 local function nearStep(i, far)   -- (far: yards that count as near, default FAR_YD)
 	local s = ctx.steps[i]
@@ -733,7 +749,7 @@ local function nearStep(i, far)   -- (far: yards that count as near, default FAR
 	if not m then return nil end
 	local px, py = playerOn(m)
 	if not px then return false end   -- another continent
-	local best = (s.x and vec(m, px, py, s.x, s.y)) or math.huge
+	local best = placeDist(s, m, px, py) or math.huge
 	for k = 1, pathLen(s) do
 		local x, y = pathPoint(s, k)
 		local d = vec(m, px, py, x, y)
@@ -780,7 +796,7 @@ local function fits()
 	if not m then return true end
 	local px, py = playerOn(m)
 	if not px then return false end   -- another continent
-	local best = (s.x and vec(m, px, py, s.x, s.y)) or math.huge
+	local best = placeDist(s, m, px, py) or math.huge
 	for i = 1, pathLen(s) do
 		local x, y = pathPoint(s, i)
 		local d = vec(m, px, py, x, y)
