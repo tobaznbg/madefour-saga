@@ -76,8 +76,8 @@ local function hullOf(P)
 	local rad = #h0 < 3 and CIRCLE_MIN or PAD
 	local ring = {}
 	for _, v in ipairs(h0) do
-		for i = 0, 23 do
-			local an = i / 24 * 2 * math.pi
+		for i = 0, 11 do
+			local an = i / 12 * 2 * math.pi
 			ring[#ring + 1] = { v[1] + math.cos(an) * rad, v[2] + math.sin(an) * rad }
 		end
 	end
@@ -85,7 +85,11 @@ local function hullOf(P)
 	if #poly < 3 then poly = circle(h0[1][1], h0[1][2], rad) end
 	local cx, cy = 0, 0
 	for _, v in ipairs(poly) do cx, cy = cx + v[1], cy + v[2] end
-	return { poly = poly, cx = cx / #poly, cy = cy / #poly }
+	cx, cy = cx / #poly, cy / #poly
+	-- rad: the farthest corner from the middle (the minimap leaves out areas farther away than its own range)
+	local rad = 0
+	for _, v in ipairs(poly) do rad = math.max(rad, math.sqrt((v[1] - cx) ^ 2 + (v[2] - cy) ^ 2)) end
+	return { poly = poly, cx = cx, cy = cy, rad = rad }
 end
 
 function A.Of(s)
@@ -209,6 +213,19 @@ local function edgeAny(s, a, x, y)
 		if not A.PartDone(s, part) then
 			local d = edgeDist(part.poly, x, y)
 			if d < best then best = d end
+		end
+	end
+	return best
+end
+
+-- the one part to show where little room is (the minimap): the part still to do the point is in, else the nearest
+function A.NearestPart(s, a, x, y)
+	local best, bd
+	for _, part in ipairs(a.parts) do
+		if not A.PartDone(s, part) then
+			if inside(part.poly, x, y) then return part end
+			local d = edgeDist(part.poly, x, y)
+			if not bd or d < bd then best, bd = part, d end
 		end
 	end
 	return best

@@ -119,6 +119,22 @@ local function miniLine(i)
 end
 
 -- a line piece between two points in minimap pixels from the center (y up)
+-- an area outline piece that cannot touch the round minimap (all of it farther from the middle than r) is not drawn
+local function offMini(ax, ay, bx, by, r)
+	local dx, dy = bx - ax, by - ay
+	local l2 = dx * dx + dy * dy
+	local t = l2 > 0 and math.max(0, math.min(1, -(ax * dx + ay * dy) / l2)) or 0
+	local x, y = ax + dx * t, ay + dy * t
+	return x * x + y * y > r * r
+end
+
+-- an area wholly out of the minimap's range (yards from the player)
+local function farPart(part, px, py, yards)
+	local dx, dy = (part.cx or 0) - px, (part.cy or 0) - py
+	local reach = yards * 0.75 + (part.rad or math.huge)
+	return dx * dx + dy * dy > reach * reach
+end
+
 local function miniSegment(x1, y1, x2, y2, r, c, alpha, thin, tex)
 	local dx, dy = x2 - x1, y2 - y1
 	local len = math.sqrt(dx * dx + dy * dy)
@@ -550,9 +566,11 @@ local function placeMinimap()
 		for _, t in ipairs(ns.alsoSteps) do
 			local oa = ns.QuestArea.Of(t)
 			if oa and oa.cont == pc then
-				for _, part in ipairs(oa.parts) do
-					if not ns.QuestArea.PartDone(t, part) then
-						local f = part.main and 1 or 0.4
+				-- one outline per quest: the camp the player is in, else the nearest
+				local part = ns.QuestArea.NearestPart(t, oa, px, py)
+				do
+					if part and not farPart(part, px, py, yards) then
+						local f = 1
 						local O, n = polyScratch, 0
 						for _, v in ipairs(part.poly) do
 							local ex, ny = -(v[2] - py), v[1] - px
@@ -563,8 +581,10 @@ local function placeMinimap()
 						for k = 1, n do
 							local k2 = k % n + 1
 							local ax, ay, bx, by = O[2 * k - 1], O[2 * k], O[2 * k2 - 1], O[2 * k2]
-							miniSegment(ax, ay, bx, by, r, ALSO_COLOR, 0.18 * f, 2.6, GLOW)
-							miniSegment(ax, ay, bx, by, r, ALSO_COLOR, 0.7 * f, 0.8, SOFT)
+							if not offMini(ax, ay, bx, by, r + 4) then
+								miniSegment(ax, ay, bx, by, r, ALSO_COLOR, 0.18 * f, 2.6, GLOW)
+								miniSegment(ax, ay, bx, by, r, ALSO_COLOR, 0.7 * f, 0.8, SOFT)
+							end
 						end
 					end
 				end
@@ -588,9 +608,11 @@ local function placeMinimap()
 		local col = qaway and AWAY_COLOR or (qst and COLOR.travel) or COLOR.objective   -- gold: the current step's area
 		-- one outline per camp: the route's clear, other camps fainter, camps of a finished objective not at all
 		local qs = qst and qst.s
-		for _, part in ipairs(qarea.parts) do
-			if not (qs and ns.QuestArea.PartDone(qs, part)) then
-				local f = part.main and 1 or 0.4
+		-- one outline: the camp the player is in, else the nearest still to do
+		local part = qs and ns.QuestArea.NearestPart(qs, qarea, px, py) or qarea.parts[1]
+		do
+			if part and not farPart(part, px, py, yards) then
+				local f = 1
 				local P, n = polyScratch, 0
 				for _, v in ipairs(part.poly) do
 					n = n + 1
@@ -600,8 +622,10 @@ local function placeMinimap()
 					local k2 = k % n + 1
 					local ax, ay, bx, by = P[2 * k - 1], P[2 * k], P[2 * k2 - 1], P[2 * k2]
 					-- only the outline, soft with a glow
-					miniSegment(ax, ay, bx, by, r, col, (qaway and 0.35 or 0.25) * f, 2.6, GLOW)
-					miniSegment(ax, ay, bx, by, r, col, (qaway and 1 or 0.85) * f, part.main and 0.9 or 0.7, SOFT)
+					if not offMini(ax, ay, bx, by, r + 4) then
+						miniSegment(ax, ay, bx, by, r, col, (qaway and 0.35 or 0.25) * f, 2.6, GLOW)
+						miniSegment(ax, ay, bx, by, r, col, (qaway and 1 or 0.85) * f, 0.9, SOFT)
+					end
 				end
 			end
 		end

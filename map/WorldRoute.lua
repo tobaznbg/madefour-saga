@@ -440,8 +440,8 @@ local function draw()
 						if #P == #part.poly and #P >= 3 then
 							for k = 1, #P do
 								local a1, b1 = P[k], P[k % #P + 1]
-								-- only the outline, soft with a glow
-								quad(a1[1], a1[2], b1[1], b1[2], half * 4, col, (away and 0.35 or 0.25) * f, GLOW)
+								-- only the outline, soft with a glow (the glow only around the route's camps)
+								if part.main then quad(a1[1], a1[2], b1[1], b1[2], half * 4, col, (away and 0.35 or 0.25) * f, GLOW) end
 								quad(a1[1], a1[2], b1[1], b1[2], half * (part.main and 1.3 or 1), col, (away and 1 or 0.85) * f, SOFT)
 							end
 						end
@@ -452,8 +452,9 @@ local function draw()
 					for _, t in ipairs(ns.alsoSteps) do
 						local oa = ns.QuestArea.Of(t)
 						for _, part in ipairs(oa and oa.parts or {}) do
-							if not ns.QuestArea.PartDone(t, part) then
-								local f = part.main and 1 or 0.4
+							-- only the route's camps, without glow
+							if part.main and not ns.QuestArea.PartDone(t, part) then
+								local f = 1
 								local O = {}
 								for _, v in ipairs(part.poly) do
 									local mx, my = ns.QuestArea.ToMap(oa.cont, v[1], v[2], shownMap)
@@ -462,7 +463,6 @@ local function draw()
 								if #O == #part.poly and #O >= 3 then
 									for k = 1, #O do
 										local a1, b1 = O[k], O[k % #O + 1]
-										quad(a1[1], a1[2], b1[1], b1[2], half * 4, ALSO_COLOR, 0.18 * f, GLOW)
 										quad(a1[1], a1[2], b1[1], b1[2], half * 1.1, ALSO_COLOR, 0.7 * f, SOFT)
 									end
 								end

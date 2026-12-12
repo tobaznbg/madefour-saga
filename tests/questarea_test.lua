@@ -53,4 +53,10 @@ at = { 0.20, 0.10 }
 assert(not A.Inside(s), "in a camp of a finished objective: not inside")
 at = { 0.40, 0.40 }
 assert(A.Inside(s), "the camp still to do counts")
+-- the minimap shows one camp: the one the player is in, else the nearest still to do
+local _, wx, wy = A.Player()
+assert(A.NearestPart(s, a, wx, wy) == a.parts[2], "standing in the camp still to do: that one")
+at = { 0.20, 0.10 }
+_, wx, wy = A.Player()
+assert(A.NearestPart(s, a, wx, wy) == a.parts[2], "in a finished camp: the nearest open one")
 print("questarea ok")
